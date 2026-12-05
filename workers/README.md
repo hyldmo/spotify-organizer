@@ -6,7 +6,8 @@ This workspace is the Cloudflare Pages project behind https://spotify-organiser.
 | ---------------------------------------------------------- | ----------------------------------------------------------- |
 | `/api/trpc/*`                                              | tRPC API for the web app (play and skip counts)             |
 | `/mcp`                                                     | Remote MCP server, behind OAuth                             |
-| `/authorize`, `/callback`, `/token`, `/register`, `/.well-known/*` | OAuth server for MCP clients                        |
+| `/authorize`, `/callback`, `/token`, `/register`, `/.well-known/oauth-*` | OAuth server for MCP clients                  |
+| `/.well-known/ai-catalog.json`, `/mcp/server-card`         | Public MCP discovery: an AI Catalog and the Server Card it lists |
 
 It uses the same stack as Macromaxxing: Cloudflare Pages with Functions, Hono, D1, a tRPC router, and MCP SDK v1 with a stateless `WebStandardStreamableHTTPServerTransport` and `CfWorkerJsonSchemaValidator`. Macromaxxing signs people in with Clerk. Here Spotify is the only account, so the Worker runs its own OAuth server with [`@cloudflare/workers-oauth-provider`](https://github.com/cloudflare/workers-oauth-provider).
 

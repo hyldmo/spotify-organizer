@@ -15,12 +15,15 @@ function traverseCaller(caller: any, path: string): (input?: unknown) => Promise
 	return current
 }
 
+/** The `serverInfo` clients get at initialize. The Server Card (`discovery.ts`) repeats it. */
+export const SERVER_INFO = { name: 'spotify-organiser', version: '1.0.0' }
+
 /** Handle an MCP request. Creates a fresh McpServer + transport per request (stateless). */
 export async function handleMcpRequest(request: Request, ctx: TRPCContext): Promise<Response> {
-	const server = new McpServer(
-		{ name: 'spotify-organiser', version: '1.0.0' },
-		{ jsonSchemaValidator: new CfWorkerJsonSchemaValidator(), instructions: MCP_INSTRUCTIONS }
-	)
+	const server = new McpServer(SERVER_INFO, {
+		jsonSchemaValidator: new CfWorkerJsonSchemaValidator(),
+		instructions: MCP_INSTRUCTIONS
+	})
 	const caller = appRouter.createCaller(ctx)
 
 	for (const tool of getTools()) {

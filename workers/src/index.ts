@@ -3,6 +3,7 @@ import { trpcServer } from '@hono/trpc-server'
 import { Hono } from 'hono'
 import type { Env } from './env'
 import { askConsent, authErrorResponse, decide, exchangeTokens, finishSignIn, oauthHelpers } from './lib/auth'
+import { serveDiscovery } from './lib/discovery'
 import { handleMcpRequest } from './lib/mcp'
 import { appRouter } from './lib/router'
 import { Spotify, type SpotifyAccess, spotifyUserId } from './lib/spotify'
@@ -98,5 +99,7 @@ function providerFor(origin: string) {
 }
 
 export default {
-	fetch: (request, env, ctx) => providerFor(new URL(request.url).origin).fetch(request, env, ctx)
+	// Discovery documents are public. They go first because the provider treats every `/mcp/*` path as its API.
+	fetch: (request, env, ctx) =>
+		serveDiscovery(request) ?? providerFor(new URL(request.url).origin).fetch(request, env, ctx)
 } satisfies ExportedHandler<Env>
