@@ -1,8 +1,14 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { Validator } from '@cfworker/json-schema'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { createTestHarness, type WorkerHandle } from 'wrangler'
+
+// schema.json from modelcontextprotocol/experimental-ext-server-card@28db12c. Its root holds only `$defs`.
+const serverCardSchema = JSON.parse(readFileSync(new URL('./server-card.schema.json', import.meta.url), 'utf8'))
+const serverCard = new Validator({ ...serverCardSchema, $ref: '#/$defs/ServerCard' }, '2020-12', false)
 
 const ORIGIN = 'https://mcp.test'
 const CLIENT_REDIRECT = 'https://client.test/callback'
@@ -301,4 +307,36 @@ it('refuses the Spotify callback in a browser that did not approve the consent p
 	})
 	expect(replayed.status).toBe(400)
 	expect(replayed.headers.get('Location')).toBeNull()
+})
+
+it('lets agents find the MCP server from the domain alone', async () => {
+	const catalog = await worker.fetch(`${ORIGIN}/.well-known/ai-catalog.json`)
+	expect(catalog.status).toBe(200)
+	expect(catalog.headers.get('Content-Type')).toBe('application/ai-catalog+json')
+	expect(await readJson(catalog)).toEqual({
+		specVersion: '1.0',
+		entries: [
+			{
+				identifier: 'urn:air:mcp.test:mcp:spotify-organiser',
+				type: 'application/mcp-server-card+json',
+				url: `${ORIGIN}/mcp/server-card`
+			}
+		]
+	})
+
+	const response = await worker.fetch(`${ORIGIN}/mcp/server-card`, {
+		headers: { Accept: 'application/mcp-server-card+json' }
+	})
+	expect(response.status).toBe(200)
+	expect(response.headers.get('Content-Type')).toBe('application/mcp-server-card+json')
+	expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*')
+	const card = await readJson(response)
+	expect(serverCard.validate(card).errors).toEqual([])
+	expect(serverCard.validate({}).valid).toBe(false)
+	expect(card.remotes).toEqual([expect.objectContaining({ type: 'streamable-http', url: `${ORIGIN}/mcp` })])
+
+	const unchanged = await worker.fetch(`${ORIGIN}/mcp/server-card`, {
+		headers: { 'If-None-Match': response.headers.get('ETag') ?? '' }
+	})
+	expect(unchanged.status).toBe(304)
 })
